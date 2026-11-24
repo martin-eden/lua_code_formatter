@@ -2,18 +2,15 @@
 
 --[[
   Author: Martin Eden
-  Last mod.: 2026-11-19
+  Last mod.: 2026-12-16
 ]]
 
 --[[
-  Contract
-
-  Return function to reformat string with Lua code
-
-    [..] -> [s] -- function that returns string with formatted code
-
-      1 [s] -- string with Lua code
-      ? [?] -- options
+  Input
+    1 [s] -- Lua code (with possible shebang)
+    2 [?t] -- options
+  Output
+    1 [s] -- reformatted Lua code
 ]]
 
 local get_ast

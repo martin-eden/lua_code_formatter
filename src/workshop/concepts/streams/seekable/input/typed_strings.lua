@@ -2,15 +2,14 @@
 
 --[[
   Author: Martin Eden
-  Last mod.: 2026-11-19
+  Last mod.: 2026-12-04
 ]]
 
 --[[
   Storage format
 
     1 [i] position (from 1)
-    2 [i] sequence length
-    3 [t] sequence
+    2 [t] sequence
       0+ [t] -- typed string
         type [s] -- node type for use in string matching
         1 [s] -- value
@@ -42,21 +41,24 @@ local set_position =
 
 local get_sequence =
   function(me)
-    return me[3]
+    return me[2]
   end
 
 local read =
-  function(me)
-    if (me[1] > me[2]) then return end
-    local result = me[3][me[1]][1]
+  function(me, num_slots)
+    if (num_slots ~= 1) then return end
+    local rec = me[2][me[1]]
+    if not rec then return end
+    local result = rec[1]
     me[1] = me[1] + 1
     return result
   end
 
 local match_type =
   function(me, type)
-    if (me[1] > me[2]) then return end
-    if (me[3][me[1]].type == type) then
+    local rec = me[2][me[1]]
+    if not rec then return end
+    if (rec.type == type) then
       me[1] = me[1] + 1
       return true
     end
@@ -64,8 +66,9 @@ local match_type =
 
 local match_string =
   function(me, str)
-    if (me[1] > me[2]) then return end
-    if (me[3][me[1]][1] == str) then
+    local rec = me[2][me[1]]
+    if not rec then return end
+    if (rec[1] == str) then
       me[1] = me[1] + 1
       return true
     end
@@ -77,7 +80,7 @@ do
   local attach_methods = request('!.table.attach_methods')
   create =
     function(list)
-      local me = { 1, #list, list }
+      local me = { 1, list }
       attach_methods(me, interface)
       return me
     end
@@ -105,4 +108,6 @@ return interface
 
 --[[
   2026-11-19
+  2026-12-03
+  2026-12-04
 ]]

@@ -6,95 +6,107 @@
 ]]
 
 --[[
-  This module takes almost-ready structure and finalizes it
-  by resolving links.
+  It solves circlular links: when table "a" references table "b"
+  and table "b" references "a".
 ]]
 
-local pass_graph = request('!.mechs.graph.dfs')
+--[[
+  Long description
 
-local is_producer =
-  function(node)
-    return is_string(node.inner_name)
-  end
+  You can write around this in Lua like:
 
-local ref_pattern = '^%>(%a[%a%d_]*)$' -- Sample: >dig_base_10
+    local a = { }
+    local b = { }
+    a[1] = b
+    b[1] = a
+
+  But it's not readable and not manageable.
+
+  Better with helper wrappers:
+
+    local a = { }
+    local b = { }
+    replace(a, { b })
+    replace(b, { a })
+
+  Real problem will be when you want table "a" and "b" definitions
+  in separate files.
+
+  Our solution is this custom helper for grammar nodes.
+
+  It requires custom field and custom reference format.
+  In return you can write:
+
+    -- file [a]
+    return { inner_name = 'a', '>b' }
+    -- file [b]
+    return { inner_name = 'b', '>a' }
+    -- assemly file
+    local a = request('a')
+    local b = request('b')
+    link(a, { b = b })
+    link(b, { a = a })
+]]
+
+local get_ref_name
+do
+  -- Match pattern. Example: >dig_base_10
+  local ref_pattern = '^%>(%a[%a%d_]*)$'
+  local str_match = string.match
+  get_ref_name =
+    function(val)
+      if not is_string(val) then return end
+      return str_match(val, ref_pattern)
+    end
+end
 
 local is_consumer =
   function(node)
-    local result
-    for i = 1, #node do
-      if is_string(node[i]) then
-        local ref_name = node[i]:match(ref_pattern)
-        if ref_name then
-          result = true
-          break
-        end
+    for _, val in ipairs(node) do
+      if get_ref_name(val) then
+        return true
       end
-    end
-    return result
-  end
-
-local add_producer =
-  function(node, producers)
-    local name = node.inner_name
-    if producers[name] then
-      -- print(('Already have producer with name "%s".'):format(name))
-    else
-      producers[name] = node
-    end
-  end
-
-local add_consumer =
-  function(node, consumers)
-    if consumers[node] then
-      -- print(('Already have consumer "%s.".'):format(name))
-    else
-      consumers[node] = node
     end
   end
 
 local resolve_links =
   function(node, producers)
-    local has_unresolved_links
-    for i = 1, #node do
-      if is_string(node[i]) then
-        local ref_name = node[i]:match(ref_pattern)
-        if ref_name then
-          if producers[ref_name] then
-            node[i] = producers[ref_name]
-          else
-            has_unresolved_links = true
-          end
-        end
+    for idx, val in ipairs(node) do
+      local ref_name = get_ref_name(val)
+      if not ref_name then goto next end
+      local producer = producers[ref_name]
+      if not producer then
+        error('No producer for name [' .. ref_name .. '].')
       end
+      node[idx] = producer
+      :: next ::
     end
-    return not has_unresolved_links
   end
 
+local pass_graph = request('!.mechs.graph.dfs')
+
 return
-  function(node, producers, consumers)
+  function(tree, producers)
     local producers = producers or { }
-    local consumers = consumers or { }
+    local consumers = { }
     local handle_discovery =
-      function(node, node_rec, deep)
-        if is_producer(node) then
-          add_producer(node, producers)
+      function(node)
+        if is_string(node.inner_name) then
+          producers[node.inner_name] = node
         end
         if is_consumer(node) then
-          add_consumer(node, consumers)
+          consumers[node] = true
         end
       end
-    local handle_leave =
-      function(node, node_rec, deep)
-        if node.inner_name then
-          node.inner_name = nil
-        end
-      end
-    pass_graph(node, { handle_discovery = handle_discovery })
-    for k, v in pairs(consumers) do
-      if resolve_links(v, producers) then
-        consumers[k] = nil
-      end
+    pass_graph(tree, { handle_discovery = handle_discovery })
+    for consumer in pairs(consumers) do
+      resolve_links(consumer, producers)
     end
-    pass_graph(node, { handle_leave = handle_leave })
   end
+
+--[[
+  2016
+  2017
+  2018
+  2026
+]]

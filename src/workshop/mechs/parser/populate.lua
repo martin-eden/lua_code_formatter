@@ -2,7 +2,7 @@
 
 --[[
   Author: Martin Eden
-  Last mod.: 2026-11-19
+  Last mod.: 2026-12-03
 ]]
 
 --[[
@@ -24,7 +24,9 @@ return
         if not is_table(node) then return end
 
         if (#node == 0) then
-          node[1] = input:get_segment(node.seg)
+          if node.seg then
+            node[1] = input:get_segment(node.seg)
+          end
         else
           for _, subnode in ipairs(node) do
             populate_leaves(subnode)

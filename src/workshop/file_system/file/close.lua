@@ -1,21 +1,20 @@
--- Close file object
+-- Close file
 
 --[[
   Author: Martin Eden
-  Last mod.: 2026-09-14
+  Last mod.: 2026-12-16
 ]]
 
 local io_type = io.type
 
--- Export:
 return
-  function(File)
-    local file_type = io_type(File)
-
-    if not is_string(file_type) then return end
-    if (file_type == 'closed file') then return end
-
-    File:close()
+  function(file)
+    do
+      local file_type = io_type(file)
+      if not is_string(file_type) then return end
+      if (file_type == 'closed file') then return end
+    end
+    file:close()
   end
 
 --[[
